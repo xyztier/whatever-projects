@@ -3,9 +3,6 @@
 #include <vector>
 
 
-using std::vector;
-
-
 enum class ObjectType {
     None,   // Basically air
     Sand,   // O, Standard falling object
@@ -14,6 +11,24 @@ enum class ObjectType {
     Stone,  // @, The man who can't be moved, water + lava
     Wood,   // %, Stone but flammable by lava
 };
+
+
+const uint16_t GRID_Y = 5; // Height
+const uint16_t GRID_X = 10; // Width
+
+const int16_t GRAVITY = 1;  // Default character descent per second, maybe
+
+const char Y_SYMBOL = '-';
+const char X_SYMBOL = '|';
+
+
+bool insideBounds(uint16_t x, uint16_t y) {
+    return (
+        (0 <= x) && (x <= GRID_X) && (0 <= y) && (y <= GRID_Y) 
+            ||
+        ((y * GRID_X + x) <= (GRID_Y * GRID_X))
+    );
+}
 
 
 struct Object {
@@ -31,40 +46,63 @@ struct Object {
         symbol(_symbol) {};
 };
 
-struct SandObject : Object {
-    SandObject() : Object(ObjectType::Sand, 2, 'O') {};
-};
 
-struct WaterObject : Object {
-    WaterObject() : Object(ObjectType::Water, 3, '~') {};
-};
+struct DynamicObject : Object {
+    DynamicObject(ObjectType _type, uint16_t _speed, char _symbol) :
+        Object(_type, _speed, _symbol) {};
 
-struct LavaObject : Object {
-    LavaObject() : Object(ObjectType::Lava, 1, '=') {};
-};
-
-struct StoneObject : Object {
-    StoneObject() : Object(ObjectType::Stone, 0, '@') {};
-};
-
-struct WoodObject : Object {
-    WoodObject() : Object(ObjectType::Wood, 0, '%') {};
+    // Moves the object;
+    // returns its new index position if valid, -1 if not.
+    virtual int16_t move(uint16_t index) {};
 };
 
 
-const uint16_t GRID_Y = 5; // Height
-const uint16_t GRID_X = 10; // Width
-
-const int16_t GRAVITY = 1;  // Characters per second, maybe
-
-const char Y_SYMBOL = '-';
-const char X_SYMBOL = '|';
+struct StaticObject : Object {
+    StaticObject(ObjectType _type, char _symbol) :
+        Object(_type, 0, _symbol) {};
+};
 
 
-vector<Object> objects(GRID_Y * GRID_X);
+struct SandObject : DynamicObject {
+    SandObject() : DynamicObject(ObjectType::Sand, 2, 'O') {};
+
+    int16_t move(uint16_t index) override {
+        index += GRID_X;
+        uint16_t x = index / GRID_X;
+        uint16_t y = index % GRID_Y;
+
+        return insideBounds(x, y) ? index : -1;     
+    }
+};
+
+struct WaterObject : DynamicObject {
+    WaterObject() : DynamicObject(ObjectType::Water, 3, '~') {};
+
+    int16_t move(uint16_t index) override {
+
+    }
+};
+
+struct LavaObject : DynamicObject {
+    LavaObject() : DynamicObject(ObjectType::Lava, 1, '=') {};
+
+    int16_t move(uint16_t index) override {
+
+    }
+};
+
+struct StoneObject : StaticObject {
+    StoneObject() : StaticObject(ObjectType::Stone, '@') {};
+};
+
+struct WoodObject : StaticObject {
+    WoodObject() : StaticObject(ObjectType::Wood, '%') {};
+};
 
 
-// Exclusive of GRID_Y and GRID_X
+std::vector<Object*> objects(GRID_Y * GRID_X);
+
+
 std::string drawGrid() {
     std::string world;
 
@@ -95,7 +133,7 @@ std::string drawGrid() {
 
             uint16_t index = y * GRID_X + x;
 
-            Object obj = objects[index];
+            Object& obj = *objects[index];
             world += obj.symbol;
 
         } // width (x) loop
@@ -105,9 +143,11 @@ std::string drawGrid() {
 }
 
 
-void setObject(Object obj, uint16_t x, uint16_t y) {
-    if (x < 0 || x > GRID_X || y < 0 || y > GRID_Y) {
-        std::cout << "setObject coordinates out of bounds.";
+void setObject(Object* obj, uint16_t x, uint16_t y) {
+    if (!insideBounds(x, y)) {
+        std::cout << "!!! setObject coordinates out of bounds. !!!" << '\n';
+        std::cout << "!!! x: " << x << ", y: " << y;
+        std::cout << ", calculated index: " << (y * GRID_X + x) << " !!!\n";
         return;
     }
 
@@ -118,7 +158,24 @@ void setObject(Object obj, uint16_t x, uint16_t y) {
 
 int main() {
 
+    setObject(&SandObject(), 0, 0);
+    setObject(&SandObject(), 0, 3);
+
     std::cout << drawGrid();
+
+    // Move objects
+    uint16_t iterations = 2;
+    for (uint16_t i = 0; i < iterations; i++) {
+        for (uint16_t index = 0; index < (GRID_Y * GRID_X); index++) {
+            if (DynamicObject* d_obj = dynamic_cast<DynamicObject*>(&objects[index])) {
+                DynamicObject& obj = *d_obj;
+                int16_t move = obj.move(index);
+                if (move != -1) {
+                    
+                }
+            }
+        }
+    }
 
     return 0;
 }
