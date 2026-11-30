@@ -39,11 +39,13 @@ struct Object {
     Object(
         ObjectType _type = ObjectType::None, 
         uint16_t _speed = 0,
-        char _symbol = ' '
+        char _symbol = '.'
     ) :
         type(_type), 
         speed(_speed),
         symbol(_symbol) {};
+
+    virtual void process(uint16_t index) {};
 };
 
 
@@ -53,7 +55,7 @@ struct DynamicObject : Object {
 
     // Moves the object;
     // returns its new index position if valid, -1 if not.
-    virtual int16_t move(uint16_t index) {};
+    virtual int16_t move(uint16_t index) const {};
 };
 
 
@@ -66,7 +68,7 @@ struct StaticObject : Object {
 struct SandObject : DynamicObject {
     SandObject() : DynamicObject(ObjectType::Sand, 2, 'O') {};
 
-    int16_t move(uint16_t index) override {
+    int16_t move(uint16_t index) const override {
         index += GRID_X;
         uint16_t x = index / GRID_X;
         uint16_t y = index % GRID_Y;
@@ -78,16 +80,24 @@ struct SandObject : DynamicObject {
 struct WaterObject : DynamicObject {
     WaterObject() : DynamicObject(ObjectType::Water, 3, '~') {};
 
-    int16_t move(uint16_t index) override {
+    int16_t move(uint16_t index) const override {
+        index += GRID_X;
+        uint16_t x = index / GRID_X;
+        uint16_t y = index % GRID_Y;
 
+        return insideBounds(x, y) ? index : -1;     
     }
 };
 
 struct LavaObject : DynamicObject {
     LavaObject() : DynamicObject(ObjectType::Lava, 1, '=') {};
 
-    int16_t move(uint16_t index) override {
+    int16_t move(uint16_t index) const override {
+        index += GRID_X;
+        uint16_t x = index / GRID_X;
+        uint16_t y = index % GRID_Y;
 
+        return insideBounds(x, y) ? index : -1;     
     }
 };
 
@@ -100,7 +110,8 @@ struct WoodObject : StaticObject {
 };
 
 
-std::vector<Object*> objects(GRID_Y * GRID_X);
+std::vector<Object*> objects(GRID_Y * GRID_X, new Object());
+std::vector<Object*> temp(GRID_Y * GRID_X, new Object());
 
 
 std::string drawGrid() {
@@ -111,7 +122,10 @@ std::string drawGrid() {
 
             // Top and bottom borders
             if (y == -1 || y == GRID_Y) {
-                if (x == GRID_X) {
+                if (x == -1 && y != GRID_Y) {
+                    world += '\n';
+                    world += Y_SYMBOL;
+                } else if (x == GRID_X) {
                     world += Y_SYMBOL;
                     world += '\n';
                 } else {
@@ -132,8 +146,11 @@ std::string drawGrid() {
             }
 
             uint16_t index = y * GRID_X + x;
-
+        
             Object& obj = *objects[index];
+
+            std::cout << obj.symbol;
+
             world += obj.symbol;
 
         } // width (x) loop
@@ -153,29 +170,49 @@ void setObject(Object* obj, uint16_t x, uint16_t y) {
 
     uint16_t index = y * GRID_X + x;
     objects[index] = obj;
+    temp[index] = obj;
 }
 
 
 int main() {
 
-    setObject(&SandObject(), 0, 0);
-    setObject(&SandObject(), 0, 3);
+    setObject(new SandObject(), 0, 0);
+    setObject(new WaterObject(), 1, 2);
+    setObject(new SandObject(), 1, 3);
 
-    std::cout << drawGrid();
+    std::cout << "World1:\n" << drawGrid();
 
-    // Move objects
-    uint16_t iterations = 2;
+    // Predict where objects will go
+    uint16_t iterations = 1;
     for (uint16_t i = 0; i < iterations; i++) {
-        for (uint16_t index = 0; index < (GRID_Y * GRID_X); index++) {
-            if (DynamicObject* d_obj = dynamic_cast<DynamicObject*>(&objects[index])) {
+        for (uint16_t index = 0; index < objects.size(); index++) {
+
+            // Only move dynamic objects
+            if (DynamicObject* d_obj = dynamic_cast<DynamicObject*>(objects[index])) {
                 DynamicObject& obj = *d_obj;
-                int16_t move = obj.move(index);
-                if (move != -1) {
-                    
+                int16_t newPos = obj.move(index);
+
+                // Move if valid new position
+                if (newPos != -1) {
+
+                    // Clear previous position only if no new object is occupying it
+                    if (temp[index] == d_obj) {
+                        temp[index] = nullptr;
+                    }    
+
+                    // Update new position
+                    temp[newPos] = d_obj;
                 }
             }
         }
     }
+
+    // Actual move objects
+    for (uint16_t i = 0; i < objects.size(); i++) {
+        objects[i] = temp[i];
+    }
+
+    std::cout << "World2:\n" << drawGrid();
 
     return 0;
 }
