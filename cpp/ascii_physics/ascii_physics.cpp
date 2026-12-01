@@ -1,9 +1,11 @@
 #include <iostream>
 #include <cstdint>
 #include <vector>
+#include <chrono>
+#include <thread>
 
 
-enum class ObjectType {
+enum struct ObjectType {
     None,   // Basically air
     Sand,   // O, Standard falling object
     Water,  // ~, Sand but faster and more dense
@@ -22,40 +24,38 @@ struct Grid;
 
 struct Object {
     ObjectType type;
-    uint16_t speed;
+    uint32_t speed; // Steps needed for this Object to move.
     char symbol;
 
+    // Incremented every Grid step,
+    // needs to be (>= speed) for this Object to move.
+    uint32_t currentStep;
+
     Object(
-        ObjectType _type = ObjectType::None, 
-        uint16_t _speed = 0,
+        ObjectType _type = ObjectType::None,
+        uint32_t _speed = 0,
         char _symbol = ' '
     ) :
         type(_type), speed(_speed), symbol(_symbol) {};
 
     // Moves the object;
     // returns its new index position if valid, -1 if not.
-    virtual int16_t move(Grid* grid, uint16_t index) const;
+    virtual int32_t canMove(Grid* grid, uint32_t index);
 };
 
 
 struct SandObject : Object {
     SandObject() : Object(ObjectType::Sand, 2, 'O') {};
-
-    int16_t move(Grid* grid, uint16_t index) const override;
 };
 
 
 struct WaterObject : Object {
-    WaterObject() : Object(ObjectType::Water, 3, '~') {};
-
-    int16_t move(Grid* grid, uint16_t index) const override;
+    WaterObject() : Object(ObjectType::Water, 1, '~') {};
 };
 
 
 struct LavaObject : Object {
-    LavaObject() : Object(ObjectType::Lava, 1, '=') {};
-
-    int16_t move(Grid* grid, uint16_t index) const override;
+    LavaObject() : Object(ObjectType::Lava, 3, '=') {};
 };
 
 
@@ -70,38 +70,59 @@ struct WoodObject : Object {
 
 
 struct Grid {
-    uint16_t height;
-    uint16_t width;
-    int16_t gravity;
+    uint32_t height;
+    uint32_t width;
+    int32_t gravity;
     std::vector<Object*> objects;
 
-    Grid(uint16_t _height = 5, uint16_t _width = 10) :
+    Grid(uint32_t _height = 5, uint32_t _width = 10) :
         height(_height), width(_width), objects(_height * _width, new Object()) {};
 
-    // Check if the input x and y position
-    // is a valid coordinate of this grid.
-    bool insideBounds(uint16_t x, uint16_t y) const {
+    // Check if the input x and y position is a valid position in this grid.
+    bool insideBounds(uint32_t x, uint32_t y) const {
         return ((0 <= x) && (x <= width) && (0 <= y) && (y <= height));
     }
 
-    // Changes the object in (x, y).
-    void setObject(Object* obj, uint16_t x, uint16_t y) {
+    // Changes the object in position (x, y).
+    void setObject(Object* obj, uint32_t x, uint32_t y) {
         if (!insideBounds(x, y)) {
             std::cout << "!!! setObject coordinates out of bounds. !!!" << '\n';
             std::cout << "!!! x: " << x << ", y: " << y << " !!!";
             return;
         }
 
-        uint16_t index = y * width + x;
+        uint32_t index = y * width + x;
         objects[index] = obj;
+    }
+
+    // Simulate the physics for `iterations` steps.
+    void step(uint32_t iterations) {
+        for (uint32_t i = 0; i < iterations; i++) {
+            for (int32_t index = objects.size() - 1; index >= 0; index--) {
+
+                Object* obj = objects[index];
+
+                if ((*obj).type == ObjectType::None) {
+                    continue;
+                }
+
+                int32_t newPos = (*obj).canMove(this, index);
+
+                // Move if valid new position
+                if (newPos != -1) {
+                    objects[newPos] = obj;
+                    objects[index] = new Object();
+                }
+            }
+        }
     }
 
     // Draws the entire grid.
     std::string draw() const {
         std::string grid;
 
-        for (int16_t y = -1; y < height + 1; y++) {
-            for (int16_t x = -1; x < width + 1; x++) {
+        for (int32_t y = -1; y < static_cast<int32_t>(height) + 1; y++) {
+            for (int32_t x = -1; x < static_cast<int32_t>(width) + 1; x++) {
 
                 // Top and bottom borders
                 if (y == -1 || y == height) {
@@ -128,7 +149,7 @@ struct Grid {
                     continue;
                 }
 
-                uint16_t index = y * width + x;
+                uint32_t index = y * width + x;
             
                 Object& obj = *objects[index];
                 grid += obj.symbol;
@@ -141,56 +162,44 @@ struct Grid {
 };
 
 
-int16_t Object::move(Grid* grid, uint16_t index) const {
-    index += grid->width;
-    uint16_t x = index / grid->width;
-    uint16_t y = index % grid->height;
+int32_t Object::canMove(Grid* grid, uint32_t index) {
+    if (currentStep >= speed) {
+        index += grid->width;
+        uint32_t x = index / grid->width;
+        uint32_t y = index % grid->height;
 
-    return grid->insideBounds(x, y) ? index : -1;
-}
+        return grid->insideBounds(x, y) ? index : -1;
 
+    } else {
+        currentStep++;
+        return -1;
+    }
 
-int16_t SandObject::move(Grid* grid, uint16_t index) const {
-    int16_t newPos = Object::move(grid, index);
-}
-
-
-int16_t WaterObject::move(Grid* grid, uint16_t index) const {
-    int16_t newPos = Object::move(grid, index);
-}
-
-
-int16_t LavaObject::move(Grid* grid, uint16_t index) const {
-    int16_t newPos = Object::move(grid, index);
+    
 }
 
 
 int main() {
 
-    Grid grid;
-    
+    Grid grid = *(new Grid(3, 6));
+
     grid.setObject(new SandObject(), 0, 0);
-    grid.setObject(new WaterObject(), 1, 2);
-    grid.setObject(new SandObject(), 1, 3);
+    grid.setObject(new WaterObject(), 1, 1);
+    grid.setObject(new SandObject(), 2, 1);
 
-    std::cout << "Before:" << grid.draw();
+    uint32_t iterations = 5;
+    for (uint32_t i = 0; i < iterations; i++) {
+        grid.step(1);
 
-    // Predict where objects will go
-    uint16_t iterations = 3;
-    for (uint16_t i = 0; i < iterations; i++) {
-        for (uint16_t index = 0; index < grid.objects.size(); index++) {
+        // Wait 1 second
+        std::this_thread::sleep_for(std::chrono::seconds(2));
 
-            Object* obj = grid.objects[index];
-            int16_t newPos = (*obj).move(&grid, index);
+        // "Clear" terminal
+        std::cout << "\033[2J\033[1;1H";
+        std::cout.flush();
 
-            // Move if valid new position
-            if (newPos != -1) {
-                std::cout << "Moved " << index << " to " << newPos << ".";
-            }
-        }
+        std::cout << grid.draw();
     }
-
-    std::cout << "After:" << grid.draw();
 
     return 0;
 }
