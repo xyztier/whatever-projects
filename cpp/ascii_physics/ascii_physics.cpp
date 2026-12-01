@@ -29,7 +29,7 @@ struct Object {
 
     // Incremented every Grid step,
     // needs to be (>= speed) for this Object to move.
-    uint32_t currentStep;
+    uint32_t currentStep = 0;
 
     Object(
         ObjectType _type = ObjectType::None,
@@ -70,13 +70,13 @@ struct WoodObject : Object {
 
 
 struct Grid {
-    uint32_t height;
     uint32_t width;
+    uint32_t height;
     int32_t gravity;
     std::vector<Object*> objects;
 
-    Grid(uint32_t _height = 5, uint32_t _width = 10) :
-        height(_height), width(_width), objects(_height * _width, new Object()) {};
+    Grid(uint32_t _width = 10, uint32_t _height = 5) :
+        width(_width), height(_height), objects(_width * _height, new Object()) {};
 
     // Check if the input x and y position is a valid position in this grid.
     bool insideBounds(uint32_t x, uint32_t y) const {
@@ -93,28 +93,6 @@ struct Grid {
 
         uint32_t index = y * width + x;
         objects[index] = obj;
-    }
-
-    // Simulate the physics for `iterations` steps.
-    void step(uint32_t iterations) {
-        for (uint32_t i = 0; i < iterations; i++) {
-            for (int32_t index = objects.size() - 1; index >= 0; index--) {
-
-                Object* obj = objects[index];
-
-                if ((*obj).type == ObjectType::None) {
-                    continue;
-                }
-
-                int32_t newPos = (*obj).canMove(this, index);
-
-                // Move if valid new position
-                if (newPos != -1) {
-                    objects[newPos] = obj;
-                    objects[index] = new Object();
-                }
-            }
-        }
     }
 
     // Draws the entire grid.
@@ -158,12 +136,36 @@ struct Grid {
         } // height (y) loop
 
         return grid;
-    };
+    }
+
+    // Simulate the physics for `iterations` steps.
+    void step(uint32_t iterations) {
+        for (uint32_t i = 0; i < iterations; i++) {
+            for (int32_t index = objects.size() - 1; index >= 0; index--) {
+
+                Object* obj = objects[index];
+
+                if ((*obj).type == ObjectType::None) {
+                    continue;
+                }
+
+                int32_t newPos = (*obj).canMove(this, index);
+
+                // Move if valid new position
+                if (newPos != -1) {
+                    objects[newPos] = obj;
+                    objects[index] = new Object();
+                }
+            }
+        }
+    }
 };
 
 
 int32_t Object::canMove(Grid* grid, uint32_t index) {
     if (currentStep >= speed) {
+        currentStep = 0;
+        
         index += grid->width;
         uint32_t x = index / grid->width;
         uint32_t y = index % grid->height;
@@ -181,24 +183,26 @@ int32_t Object::canMove(Grid* grid, uint32_t index) {
 
 int main() {
 
-    Grid grid = *(new Grid(3, 6));
+    Grid grid = *(new Grid(15, 5));
 
     grid.setObject(new SandObject(), 0, 0);
     grid.setObject(new WaterObject(), 1, 1);
+    grid.setObject(new LavaObject(), 4, 3);
     grid.setObject(new SandObject(), 2, 1);
 
-    uint32_t iterations = 5;
+    uint32_t iterations = 10;
     for (uint32_t i = 0; i < iterations; i++) {
+        std::cout << "Step #" << i;
+        std::cout << grid.draw();
+
         grid.step(1);
 
-        // Wait 1 second
-        std::this_thread::sleep_for(std::chrono::seconds(2));
+        // Wait
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
 
         // "Clear" terminal
         std::cout << "\033[2J\033[1;1H";
         std::cout.flush();
-
-        std::cout << grid.draw();
     }
 
     return 0;
