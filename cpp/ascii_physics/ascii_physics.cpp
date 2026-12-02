@@ -83,6 +83,12 @@ struct Grid {
         return ((0 <= x) && (x < width) && (0 <= y) && (y < height));
     }
 
+    // Check if the input x and y position has an Object with type not None.
+    bool isObject(uint32_t x, uint32_t y) const {
+        uint32_t index = y * width + x;
+        return (*objects[index]).type != ObjectType::None;
+    }
+
     // Changes the object in position (x, y).
     void setObject(Object* obj, uint32_t x, uint32_t y) {
         if (!insideBounds(x, y)) {
@@ -155,16 +161,15 @@ struct Grid {
 
                 // Move if valid new position
                 if (newPos != -1) {
-                    if ((*objects[newPos]).type != ObjectType::None) {
+                    if (isObject(newPos / width, newPos % height)) {
                         uint32_t leftPos = newPos - 1;
                         uint32_t rightPos = newPos + 1;
 
-                        if (!objects[leftPos]) {
+                        if (!isObject(leftPos / width, leftPos % height)) {
                             objects[leftPos] = obj;
                             objects[index] = new Object();
-                        }
-                        
-                        if (!objects[rightPos]) {
+
+                        } else if (!isObject(rightPos / width, rightPos % height)) {
                             objects[rightPos] = obj;
                             objects[index] = new Object();
                         }
