@@ -92,7 +92,7 @@ struct Grid {
     // Changes the object in position (x, y).
     void setObject(Object* obj, uint32_t x, uint32_t y) {
         if (!insideBounds(x, y)) {
-            std::cout << "!!! setObject coordinates out of bounds. !!!" << '\n';
+            std::cout << "!!! setObject coordinates out of bounds. !!!" << std::endl;
             std::cout << "!!! x: " << x << ", y: " << y << " !!!";
             return;
         }
@@ -156,28 +156,38 @@ struct Grid {
                 }
 
                 int32_t newPos = (*obj).canMove(this, index);
+                uint32_t newX = newPos / width;
+                uint32_t newY = newPos % height;
 
-                //std::cout << index << ' ' << newPos  << '\n';
+                std::cout << index << '\t' << newPos << std::endl;
 
                 // Move if valid new position
                 if (newPos != -1) {
-                    if (isObject(newPos / width, newPos % height)) {
+
+                    // newPos is occupied
+                    if (isObject(newX, newY)) {
                         uint32_t leftPos = newPos - 1;
                         uint32_t rightPos = newPos + 1;
+                        uint32_t leftX = leftPos / width;
+                        uint32_t rightX = rightPos / width;
+                        uint32_t leftY = leftPos % height;
+                        uint32_t rightY = rightPos % height;
 
-                        if (!isObject(leftPos / width, leftPos % height)) {
+                        // Only move if empty and same x level
+                        if (!isObject(leftX, leftY) && (leftX == newX)) {
+                            delete objects[leftPos];
                             objects[leftPos] = obj;
-                            objects[index] = new Object();
-
-                        } else if (!isObject(rightPos / width, rightPos % height)) {
+                        } else if (!isObject(rightX, rightY) && (rightX == newX)) {
+                            delete objects[rightPos];
                             objects[rightPos] = obj;
-                            objects[index] = new Object();
                         }
 
-                        continue;
+                    // newPos is not occupied
+                    } else {
+                        delete objects[newPos];
+                        objects[newPos] = obj;
                     }
 
-                    objects[newPos] = obj;
                     objects[index] = new Object();
                 }
             }
@@ -209,19 +219,19 @@ int32_t Object::canMove(Grid* grid, uint32_t index) {
 
 int main() {
 
-    Grid grid = *(new Grid(15, 15));
+    Grid* grid = new Grid(15, 15);
 
-    grid.setObject(new SandObject(), 0, 0);
-    grid.setObject(new WaterObject(), 1, 1);
-    grid.setObject(new LavaObject(), 4, 3);
-    grid.setObject(new StoneObject(), 1, 5);
+    grid->setObject(new SandObject(), 0, 0);
+    grid->setObject(new WaterObject(), 1, 1);
+    grid->setObject(new LavaObject(), 4, 3);
+    grid->setObject(new StoneObject(), 1, 5);
 
     uint32_t iterations = 30;
     for (uint32_t i = 0; i < iterations; i++) {
         std::cout << "Step #" << i + 1;
-        std::cout << grid.draw();
+        std::cout << grid->draw();
 
-        grid.step(1);
+        grid->step(1);
 
         // Wait
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
