@@ -84,20 +84,26 @@ struct Grid {
     }
 
     // Check if the input x and y position has an Object with type not None.
-    bool isObject(uint32_t x, uint32_t y) const {
-        uint32_t index = y * width + x;
+    bool isObject(int32_t index) const {
+        if ((0 < index) && (objects.size() < index)) {
+            std::cerr << "!!! isObject index out of bounds" << "!!!" << std::endl;
+            return false;
+        }
         return (*objects[index]).type != ObjectType::None;
     }
 
     // Changes the object in position (x, y).
     void setObject(Object* obj, uint32_t x, uint32_t y) {
         if (!insideBounds(x, y)) {
-            std::cout << "!!! setObject coordinates out of bounds. !!!" << std::endl;
-            std::cout << "!!! x: " << x << ", y: " << y << " !!!";
+            std::cerr << "!!! setObject coordinates out of bounds. !!!" << std::endl;
+            std::cerr << "!!! x: " << x << ", y: " << y << " !!!";
             return;
         }
 
         uint32_t index = y * width + x;
+
+        // Replace pointer
+        delete objects[index];
         objects[index] = obj;
     }
 
@@ -164,31 +170,31 @@ struct Grid {
                 // Move if valid new position
                 if (newPos != -1) {
 
-                    // newPos is occupied
-                    if (isObject(newX, newY)) {
+                    // newPos is occupied,
+                    // try to move to the left or right of newPos
+                    if (isObject(newPos)) {
                         uint32_t leftPos = newPos - 1;
                         uint32_t rightPos = newPos + 1;
                         uint32_t leftX = leftPos / width;
                         uint32_t rightX = rightPos / width;
-                        uint32_t leftY = leftPos % height;
-                        uint32_t rightY = rightPos % height;
 
                         // Only move if empty and same x level
-                        if (!isObject(leftX, leftY) && (leftX == newX)) {
+                        if (!isObject(leftPos) && (leftX == newX)) {
                             delete objects[leftPos];
                             objects[leftPos] = obj;
-                        } else if (!isObject(rightX, rightY) && (rightX == newX)) {
+                            objects[index] = new Object();
+                        } else if (!isObject(rightPos) && (rightX == newX)) {
                             delete objects[rightPos];
                             objects[rightPos] = obj;
+                            objects[index] = new Object();
                         }
 
                     // newPos is not occupied
                     } else {
                         delete objects[newPos];
                         objects[newPos] = obj;
+                        objects[index] = new Object();
                     }
-
-                    objects[index] = new Object();
                 }
             }
         }
