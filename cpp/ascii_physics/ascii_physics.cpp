@@ -38,6 +38,8 @@ struct Object {
     ) :
         type(_type), speed(_speed), symbol(_symbol) {};
 
+    virtual ~Object() = default;
+
     // Moves the object;
     // returns its new index position if valid, -1 if not.
     virtual int32_t canMove(Grid* grid, uint32_t index);
@@ -103,7 +105,7 @@ struct Grid {
         uint32_t index = y * width + x;
 
         // Replace pointer
-        delete objects[index];
+        delete objects[index]; // <--- it crashes here :(
         objects[index] = obj;
     }
 
@@ -141,8 +143,8 @@ struct Grid {
 
                 uint32_t index = y * width + x;
             
-                Object& obj = *objects[index];
-                grid += obj.symbol;
+                Object* obj = objects[index];
+                grid += obj->symbol;
 
             } // width (x) loop
         } // height (y) loop
