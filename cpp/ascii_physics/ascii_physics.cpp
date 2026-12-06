@@ -164,13 +164,13 @@ struct Grid {
                 }
 
                 int32_t newPos = (*obj).canMove(this, index);
-                uint32_t newX = newPos / width;
-                uint32_t newY = newPos % height;
 
                 std::cout << index << '\t' << newPos << std::endl;
 
                 // Move if valid new position
                 if (newPos != -1) {
+
+                    uint32_t newX = newPos / width;
 
                     // newPos is occupied,
                     // try to move to the left or right of newPos
