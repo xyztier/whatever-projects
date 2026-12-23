@@ -201,6 +201,12 @@ struct Grid {
             }
         }
     }
+
+    ~Grid() {
+        for (Object* obj : objects) {
+            delete obj;
+        }
+    }
 };
 
 
@@ -230,10 +236,13 @@ int main() {
     grid->setObject(new SandObject(), 0, 0);
     grid->setObject(new WaterObject(), 1, 1);
     grid->setObject(new LavaObject(), 4, 3);
-    grid->setObject(new StoneObject(), 1, 5);
+    grid->setObject(new StoneObject(), 0, 5);
+    grid->setObject(new StoneObject(), 1, 10);
 
+    std::cout << "Init: ";
+    std::cout << grid->draw();
 
-    uint32_t iterations = 30;
+    uint32_t iterations = 50;
     for (uint32_t i = 0; i < iterations; i++) {
         std::cout << "Step #" << i + 1;
         std::cout << grid->draw();
@@ -248,5 +257,6 @@ int main() {
         std::cout.flush();
     }
 
+    delete grid;
     return 0;
 }
