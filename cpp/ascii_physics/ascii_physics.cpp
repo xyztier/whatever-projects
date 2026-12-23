@@ -78,7 +78,11 @@ struct Grid {
     std::vector<Object*> objects;
 
     Grid(uint32_t _width = 10, uint32_t _height = 5) :
-        width(_width), height(_height), objects(_width * _height, new Object()) {};
+        width(_width), height(_height), objects(_width * _height) {
+            for (uint32_t i = 0; i < objects.size(); i++) {
+                objects[i] = new Object();
+            }
+        };
 
     // Check if the input x and y position is a valid position in this grid.
     bool insideBounds(uint32_t x, uint32_t y) const {
@@ -98,7 +102,7 @@ struct Grid {
     void setObject(Object* obj, uint32_t x, uint32_t y) {
         if (!insideBounds(x, y)) {
             std::cerr << "!!! setObject coordinates out of bounds. !!!" << std::endl;
-            std::cerr << "!!! x: " << x << ", y: " << y << " !!!";
+            std::cerr << "!!! x: " << x << ", y: " << y << " !!!" << std::endl;
             return;
         }
 
