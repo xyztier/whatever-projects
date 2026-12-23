@@ -1,0 +1,14 @@
+{
+    "vscord.enable" : true,
+    "vscord.app.name" : "Visual Studio Code",
+
+    "vscord.status.details.text.editing" : "Doing cool programmer stuff",
+    "vscord.status.state.text.editing" : "In {file_name}{file_extension} ({current_line}:{current_column})",
+
+    "vscord.status.details.text.idle" : "Not doing cool programmer stuff",
+    //"vscord.status.state.text.idle" : "Idle time, probably sleeping",
+    "vscord.status.idle.timeout" : 300,
+
+    "vscord.status.details.text.notInFile": "Where in the world is that file?",
+    //"vscord.status.image.small.notInFile.text": "Snoozin..."
+}

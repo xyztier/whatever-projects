@@ -105,7 +105,7 @@ struct Grid {
         uint32_t index = y * width + x;
 
         // Replace pointer
-        delete objects[index]; // <--- it crashes here :(
+        delete objects[index];
         objects[index] = obj;
     }
 
@@ -165,7 +165,7 @@ struct Grid {
 
                 int32_t newPos = (*obj).canMove(this, index);
 
-                std::cout << index << '\t' << newPos << std::endl;
+                //std::cout << index << '\t' << newPos << std::endl;
 
                 // Move if valid new position
                 if (newPos != -1) {
@@ -219,9 +219,7 @@ int32_t Object::canMove(Grid* grid, uint32_t index) {
     } else {
         currentStep++;
         return -1;
-    }
-
-    
+    }    
 }
 
 
@@ -233,6 +231,7 @@ int main() {
     grid->setObject(new WaterObject(), 1, 1);
     grid->setObject(new LavaObject(), 4, 3);
     grid->setObject(new StoneObject(), 1, 5);
+
 
     uint32_t iterations = 30;
     for (uint32_t i = 0; i < iterations; i++) {
