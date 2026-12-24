@@ -27,6 +27,8 @@ struct Object {
     uint32_t speed; // Steps needed for this Object to move.
     char symbol;
 
+    std::vector<std::pair<ObjectType, ObjectType>> reactions;
+
     // Incremented every Grid step,
     // needs to be (>= speed) for this Object to move.
     uint32_t currentStep = 1;
@@ -43,6 +45,10 @@ struct Object {
     // Moves the object;
     // returns its new index position if valid, -1 if not.
     virtual int32_t canMove(Grid* grid, uint32_t index);
+
+    // Checks to see if this object has a reaction with the object 'obj';
+    // returns a new object of the derived type if valid.
+    virtual Object* hasReaction(Grid* grid, Object* obj);
 };
 
 
@@ -174,6 +180,15 @@ struct Grid {
                 // Move if valid new position
                 if (newPos != -1) {
 
+                    Object* reaction = obj->hasReaction(this, objects[newPos]);
+
+                    if (reaction != nullptr) {
+                        delete obj;
+                        delete objects[newPos];
+                        objects[newPos] = reaction;
+                        return;
+                    }
+
                     uint32_t newX = newPos / width;
 
                     // newPos is occupied,
@@ -230,6 +245,18 @@ int32_t Object::canMove(Grid* grid, uint32_t index) {
         currentStep++;
         return -1;
     }    
+}
+
+Object* Object::hasReaction(Grid* grid, Object* obj) {
+    for (std::pair reaction : reactions) {
+        ObjectType type = reaction.first;
+
+        if (type == obj->type) {
+            return new Object(); // to do: create function that do polymorphism or something
+        }
+    }
+
+    return nullptr;
 }
 
 
