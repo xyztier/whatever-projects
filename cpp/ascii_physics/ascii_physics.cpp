@@ -15,6 +15,10 @@ enum struct ObjectType {
 };
 
 
+typedef std::pair<ObjectType, ObjectType> objPair;
+typedef std::vector<objPair> objMap;
+
+
 const char Y_SYMBOL = '-';
 const char X_SYMBOL = '|';
 
@@ -27,7 +31,7 @@ struct Object {
     uint32_t speed; // Steps needed for this Object to move.
     char symbol;
 
-    std::vector<std::pair<ObjectType, ObjectType>> reactions;
+    objMap reactions;
 
     // Incremented every Grid step,
     // needs to be (>= speed) for this Object to move.
@@ -36,9 +40,10 @@ struct Object {
     Object(
         ObjectType _type = ObjectType::None,
         uint32_t _speed = 0,
-        char _symbol = ' '
+        char _symbol = ' ',
+        objMap _reactions = objMap()
     ) :
-        type(_type), speed(_speed), symbol(_symbol) {};
+        type(_type), speed(_speed), symbol(_symbol), reactions(_reactions) {};
 
     virtual ~Object() = default;
 
@@ -47,33 +52,49 @@ struct Object {
     virtual int32_t canMove(Grid* grid, uint32_t index);
 
     // Checks to see if this object has a reaction with the object 'obj';
-    // returns a new object of the derived type if valid.
+    // returns a new pointer to object of the derived type if valid.
     virtual Object* hasReaction(Grid* grid, Object* obj);
-};
 
+    // Returns a pointer to derived object of type 'type'.
+    Object* createFromType(ObjectType type);
+};
 
 struct SandObject : Object {
-    SandObject() : Object(ObjectType::Sand, 2, 'O') {};
+    SandObject() :
+        Object(ObjectType::Sand, 2, 'O',
+            objMap {
+                objPair { ObjectType::Lava, ObjectType::None },
+            }
+        ) {};
 };
-
 
 struct WaterObject : Object {
-    WaterObject() : Object(ObjectType::Water, 1, '~') {};
+    WaterObject() :
+        Object(ObjectType::Water, 1, '~',
+            objMap {
+                objPair { ObjectType::Lava, ObjectType::Stone },
+            }
+        ) {};
 };
-
 
 struct LavaObject : Object {
-    LavaObject() : Object(ObjectType::Lava, 3, '=') {};
+    LavaObject() :
+        Object(ObjectType::Lava, 3, '=',
+            objMap {
+                objPair { ObjectType::Water, ObjectType::Stone },
+                objPair { ObjectType::Wood, ObjectType::None },
+            }
+        ) {};
 };
-
 
 struct StoneObject : Object {
-    StoneObject() : Object(ObjectType::Stone, 0, '@') {};
+    StoneObject() :
+        Object(ObjectType::Stone, 0, '@') {};
 };
 
-
 struct WoodObject : Object {
-    WoodObject() : Object(ObjectType::Wood, 0, '%') {};
+    WoodObject() :
+        Object(ObjectType::Wood, 0, '%') {};
 };
 
 
@@ -248,14 +269,32 @@ int32_t Object::canMove(Grid* grid, uint32_t index) {
 }
 
 Object* Object::hasReaction(Grid* grid, Object* obj) {
+    if (reactions.empty()) {
+        return nullptr;
+    }
+
     for (std::pair reaction : reactions) {
         ObjectType type = reaction.first;
 
         if (type == obj->type) {
-            return new Object(); // to do: create function that do polymorphism or something
+            return Object::createFromType(type);
         }
     }
 
+    return nullptr;
+}
+
+Object* Object::createFromType(ObjectType type) {
+    switch (type) {
+        case ObjectType::None : return new Object();
+        case ObjectType::Sand : return new SandObject();
+        case ObjectType::Water : return new WaterObject();
+        case ObjectType::Lava : return new LavaObject();
+        case ObjectType::Stone : return new StoneObject();
+        case ObjectType::Wood : return new WoodObject();
+    }
+
+    std::cerr << "!!! createFromType received an invalid type !!!" << std::endl;
     return nullptr;
 }
 
@@ -269,6 +308,7 @@ int main() {
     grid->setObject(new LavaObject(), 4, 3);
     grid->setObject(new StoneObject(), 0, 5);
     grid->setObject(new StoneObject(), 1, 10);
+    grid->setObject(new WoodObject(), 4, 13);
 
     std::cout << "Init: ";
     std::cout << grid->draw();
