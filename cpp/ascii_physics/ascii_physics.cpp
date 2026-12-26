@@ -95,12 +95,12 @@ struct LavaObject : Object {
 
 struct StoneObject : Object {
     StoneObject() :
-        Object(ObjectType::Stone, 0, '@') {};
+        Object(ObjectType::Stone, 0, '@', 100) {};
 };
 
 struct WoodObject : Object {
     WoodObject() :
-        Object(ObjectType::Wood, 0, '%') {};
+        Object(ObjectType::Wood, 0, '%', 100) {};
 };
 
 
@@ -117,23 +117,23 @@ struct Grid {
             }
         };
 
-    // Check if the input x and y position is a valid position in this grid.
-    bool insideBounds(uint32_t x, uint32_t y) const {
-        return ((0 <= x) && (x < width) && (0 <= y) && (y < height));
+    // Check if the input x and y position is a valid position in this Grid.
+    bool insideBounds(uint32_t index) const {
+        return index < objects.size();
     }
 
     // Check if the input x and y position has an Object with type not None.
     bool isObject(int32_t index) const {
-        if ((0 < index) && (objects.size() < index)) {
+        if (0 < index && objects.size() < index) {
             cerr << "!!! isObject index out of bounds" << "!!!" << endl;
             return false;
         }
-        return (*objects[index]).type != ObjectType::None;
+        return objects[index]->type != ObjectType::None;
     }
 
     // Changes the object in position (x, y).
     void setObject(Object* obj, uint32_t x, uint32_t y) {
-        if (!insideBounds(x, y)) {
+        if (!insideBounds(y * width + x)) {
             cerr << "!!! setObject coordinates out of bounds. !!!" << endl;
             cerr << "!!! x: " << x << ", y: " << y << " !!!" << endl;
             return;
@@ -202,10 +202,10 @@ struct Grid {
 
                 int32_t newPos = obj->canMove(this, index);
 
-                //cout << index << '\t' << newPos << endl;
-
                 // Move if valid new position
                 if (newPos != -1) {
+
+                    //cout << index << "\t->\t" << newPos << endl;
 
                     Object* reaction = obj->hasReaction(this, objects[newPos]);
 
@@ -219,8 +219,18 @@ struct Grid {
                     }
 
                     // If newPos is occupied,
-                    // try to move to the left or right of newPos
+                    // try to:
+                    // - swap places if current object is heavier
+                    // - move to the left or right of newPos if not heavier
                     else if (isObject(newPos)) {
+
+                        // Swap if heavier, weight or something
+                        if (obj->weight > objects[newPos]->weight) {
+                            objects[index] = objects[newPos];
+                            objects[newPos] = obj;
+                            continue;
+                        }
+
                         uint32_t newX = newPos / width;
                         uint32_t leftPos = newPos - 1;
                         uint32_t rightPos = newPos + 1;
@@ -232,18 +242,12 @@ struct Grid {
                             delete objects[leftPos];
                             objects[leftPos] = obj;
                             objects[index] = new Object();
-                        } else if (!isObject(rightPos) && (rightX == newX)) {
+                        } else if (!isObject(rightPos) && rightX == newX) {
                             delete objects[rightPos];
                             objects[rightPos] = obj;
                             objects[index] = new Object();
                         }
                     } 
-                
-                    // Swap if heavier, weight or something
-                    else if (obj->weight > objects[newPos]->weight) {
-                        objects[index] = objects[newPos];
-                        objects[newPos] = obj;
-                    }
 
                     // newPos is not occupied
                     else if (!isObject(newPos)) {
@@ -276,9 +280,7 @@ int32_t Object::canMove(Grid* grid, uint32_t index) {
     if (currentStep >= speed) {
         currentStep = 1;
         index += grid->width;
-        uint32_t x = index / grid->width;
-        uint32_t y = index % grid->height;
-        return grid->insideBounds(x, y) ? index : -1;
+        return grid->insideBounds(index) ? index : -1;
 
     } else {
         currentStep++;
@@ -319,7 +321,7 @@ Object* Object::createFromType(ObjectType type) {
 
 int main() {
 
-    Grid* grid = new Grid(25, 10);
+    Grid* grid = new Grid(25, 15);
 
     grid->setObject(new SandObject(), 0, 0);
     grid->setObject(new WaterObject(), 1, 1);
