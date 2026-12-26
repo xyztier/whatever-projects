@@ -5,18 +5,21 @@
 #include <thread>
 
 
+using namespace std;
+
+
 enum struct ObjectType {
     None,   // Basically air
     Sand,   // O, Standard falling object
-    Water,  // ~, Sand but faster and more dense
+    Water,  // ~, Sand but faster and lighter
     Lava,   // =, Water but slower (slower than sand)
     Stone,  // @, The man who can't be moved, water + lava
     Wood,   // %, Stone but flammable by lava
 };
 
 
-typedef std::pair<ObjectType, ObjectType> objPair;
-typedef std::vector<objPair> objMap;
+typedef pair<ObjectType, ObjectType> objPair;
+typedef vector<objPair> objMap;
 
 
 const char Y_SYMBOL = '-';
@@ -30,6 +33,7 @@ struct Object {
     ObjectType type;
     uint32_t speed; // Steps needed for this Object to move.
     char symbol;
+    uint32_t weight; // Heavier = prioritized down (???)
 
     objMap reactions;
 
@@ -41,9 +45,10 @@ struct Object {
         ObjectType _type = ObjectType::None,
         uint32_t _speed = 0,
         char _symbol = ' ',
+        uint32_t _weight = 0,
         objMap _reactions = objMap()
     ) :
-        type(_type), speed(_speed), symbol(_symbol), reactions(_reactions) {};
+        type(_type), speed(_speed), symbol(_symbol), weight(_weight), reactions(_reactions) {};
 
     virtual ~Object() = default;
 
@@ -61,7 +66,7 @@ struct Object {
 
 struct SandObject : Object {
     SandObject() :
-        Object(ObjectType::Sand, 2, 'O',
+        Object(ObjectType::Sand, 2, 'O', 2,
             objMap {
                 objPair { ObjectType::Lava, ObjectType::None },
             }
@@ -70,7 +75,7 @@ struct SandObject : Object {
 
 struct WaterObject : Object {
     WaterObject() :
-        Object(ObjectType::Water, 1, '~',
+        Object(ObjectType::Water, 1, '~', 1,
             objMap {
                 objPair { ObjectType::Lava, ObjectType::Stone },
             }
@@ -79,10 +84,11 @@ struct WaterObject : Object {
 
 struct LavaObject : Object {
     LavaObject() :
-        Object(ObjectType::Lava, 3, '=',
+        Object(ObjectType::Lava, 3, '=', 1,
             objMap {
                 objPair { ObjectType::Water, ObjectType::Stone },
                 objPair { ObjectType::Wood, ObjectType::None },
+                objPair { ObjectType::Sand, ObjectType::None },
             }
         ) {};
 };
@@ -102,7 +108,7 @@ struct Grid {
     uint32_t width;
     uint32_t height;
     int32_t gravity;
-    std::vector<Object*> objects;
+    vector<Object*> objects;
 
     Grid(uint32_t _width = 10, uint32_t _height = 5) :
         width(_width), height(_height), objects(_width * _height) {
@@ -119,7 +125,7 @@ struct Grid {
     // Check if the input x and y position has an Object with type not None.
     bool isObject(int32_t index) const {
         if ((0 < index) && (objects.size() < index)) {
-            std::cerr << "!!! isObject index out of bounds" << "!!!" << std::endl;
+            cerr << "!!! isObject index out of bounds" << "!!!" << endl;
             return false;
         }
         return (*objects[index]).type != ObjectType::None;
@@ -128,8 +134,8 @@ struct Grid {
     // Changes the object in position (x, y).
     void setObject(Object* obj, uint32_t x, uint32_t y) {
         if (!insideBounds(x, y)) {
-            std::cerr << "!!! setObject coordinates out of bounds. !!!" << std::endl;
-            std::cerr << "!!! x: " << x << ", y: " << y << " !!!" << std::endl;
+            cerr << "!!! setObject coordinates out of bounds. !!!" << endl;
+            cerr << "!!! x: " << x << ", y: " << y << " !!!" << endl;
             return;
         }
 
@@ -141,8 +147,8 @@ struct Grid {
     }
 
     // Draws the entire grid.
-    std::string draw() const {
-        std::string grid;
+    string draw() const {
+        string grid;
 
         for (int32_t y = -1; y < static_cast<int32_t>(height) + 1; y++) {
             for (int32_t x = -1; x < static_cast<int32_t>(width) + 1; x++) {
@@ -190,31 +196,32 @@ struct Grid {
 
                 Object* obj = objects[index];
 
-                if ((*obj).type == ObjectType::None) {
+                if ((obj == nullptr) || (obj->type == ObjectType::None)) {
                     continue;
                 }
 
-                int32_t newPos = (*obj).canMove(this, index);
+                int32_t newPos = obj->canMove(this, index);
 
-                //std::cout << index << '\t' << newPos << std::endl;
+                //cout << index << '\t' << newPos << endl;
 
                 // Move if valid new position
                 if (newPos != -1) {
 
                     Object* reaction = obj->hasReaction(this, objects[newPos]);
 
+                    // If valid reaction,
+                    // delete both objects and place the new reaction object
                     if (reaction != nullptr) {
                         delete obj;
                         delete objects[newPos];
+                        objects[index] = new Object();
                         objects[newPos] = reaction;
-                        return;
                     }
 
-                    uint32_t newX = newPos / width;
-
-                    // newPos is occupied,
+                    // If newPos is occupied,
                     // try to move to the left or right of newPos
-                    if (isObject(newPos)) {
+                    else if (isObject(newPos)) {
+                        uint32_t newX = newPos / width;
                         uint32_t leftPos = newPos - 1;
                         uint32_t rightPos = newPos + 1;
                         uint32_t leftX = leftPos / width;
@@ -230,12 +237,23 @@ struct Grid {
                             objects[rightPos] = obj;
                             objects[index] = new Object();
                         }
+                    } 
+                
+                    // Swap if heavier, weight or something
+                    else if (obj->weight > objects[newPos]->weight) {
+                        objects[index] = objects[newPos];
+                        objects[newPos] = obj;
+                    }
 
                     // newPos is not occupied
-                    } else {
+                    else if (!isObject(newPos)) {
                         delete objects[newPos];
                         objects[newPos] = obj;
                         objects[index] = new Object();
+                    }
+
+                    else {
+                        cerr << "Dawg I don't even know how you got here" << endl;
                     }
                 }
             }
@@ -273,7 +291,7 @@ Object* Object::hasReaction(Grid* grid, Object* obj) {
         return nullptr;
     }
 
-    for (std::pair reaction : reactions) {
+    for (pair reaction : reactions) {
         ObjectType type = reaction.first;
 
         if (type == obj->type) {
@@ -294,38 +312,38 @@ Object* Object::createFromType(ObjectType type) {
         case ObjectType::Wood : return new WoodObject();
     }
 
-    std::cerr << "!!! createFromType received an invalid type !!!" << std::endl;
+    cerr << "!!! createFromType received an invalid type !!!" << endl;
     return nullptr;
 }
 
 
 int main() {
 
-    Grid* grid = new Grid(15, 15);
+    Grid* grid = new Grid(25, 10);
 
     grid->setObject(new SandObject(), 0, 0);
     grid->setObject(new WaterObject(), 1, 1);
     grid->setObject(new LavaObject(), 4, 3);
     grid->setObject(new StoneObject(), 0, 5);
-    grid->setObject(new StoneObject(), 1, 10);
-    grid->setObject(new WoodObject(), 4, 13);
+    grid->setObject(new StoneObject(), 1, 7);
+    grid->setObject(new WoodObject(), 4, 8);
 
-    std::cout << "Init: ";
-    std::cout << grid->draw();
+    cout << "Init: ";
+    cout << grid->draw();
 
     uint32_t iterations = 50;
     for (uint32_t i = 0; i < iterations; i++) {
-        std::cout << "Step #" << i + 1;
-        std::cout << grid->draw();
-
         grid->step(1);
 
+        cout << "Step #" << i + 1;
+        cout << grid->draw();
+
         // Wait
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        this_thread::sleep_for(chrono::milliseconds(100));
 
         // "Clear" terminal
-        std::cout << "\033[2J\033[1;1H";
-        std::cout.flush();
+        cout << "\033[2J\033[1;1H";
+        cout.flush();
     }
 
     delete grid;
