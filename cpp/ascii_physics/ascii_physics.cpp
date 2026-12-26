@@ -9,12 +9,12 @@ using namespace std;
 
 
 enum struct ObjectType {
-    None,   // Basically air
-    Sand,   // O, Standard falling object
-    Water,  // ~, Sand but faster and lighter
-    Lava,   // =, Water but slower (slower than sand)
-    Stone,  // @, The man who can't be moved, water + lava
-    Wood,   // %, Stone but flammable by lava
+    None = 0,   // Basically air
+    Sand = 1,   // O, Standard falling object
+    Water = 2,  // ~, Sand but faster and lighter
+    Lava = 3,   // =, Water but slower (slower than sand)
+    Stone = 4,  // @, The man who can't be moved, water + lava
+    Wood = 5,   // %, Stone but flammable by lava
 };
 
 
@@ -105,12 +105,12 @@ struct WoodObject : Object {
 
 
 struct Grid {
-    uint32_t width;
-    uint32_t height;
+    int32_t width;
+    int32_t height;
     int32_t gravity;
     vector<Object*> objects;
 
-    Grid(uint32_t _width = 10, uint32_t _height = 5) :
+    Grid(int32_t _width = 10, int32_t _height = 5) :
         width(_width), height(_height), objects(_width * _height) {
             for (uint32_t i = 0; i < objects.size(); i++) {
                 objects[i] = new Object();
@@ -123,7 +123,7 @@ struct Grid {
     }
 
     // Check if the input x and y position has an Object with type not None.
-    bool isObject(int32_t index) const {
+    bool isObject(uint32_t index) const {
         if (0 < index && objects.size() < index) {
             cerr << "!!! isObject index out of bounds" << "!!!" << endl;
             return false;
@@ -150,8 +150,8 @@ struct Grid {
     string draw() const {
         string grid;
 
-        for (int32_t y = -1; y < static_cast<int32_t>(height) + 1; y++) {
-            for (int32_t x = -1; x < static_cast<int32_t>(width) + 1; x++) {
+        for (int32_t y = -1; y < height + 1; y++) {
+            for (int32_t x = -1; x < width + 1; x++) {
 
                 // Top and bottom borders
                 if (y == -1 || y == height) {
@@ -247,7 +247,7 @@ struct Grid {
                             objects[rightPos] = obj;
                             objects[index] = new Object();
                         }
-                    } 
+                    }
 
                     // newPos is not occupied
                     else if (!isObject(newPos)) {
@@ -311,10 +311,10 @@ Object* Object::createFromType(ObjectType type) {
         case ObjectType::Water : return new WaterObject();
         case ObjectType::Lava : return new LavaObject();
         case ObjectType::Stone : return new StoneObject();
-        case ObjectType::Wood : return new WoodObject();
+        case ObjectType::Wood : return new WoodObject();            
     }
 
-    cerr << "!!! createFromType received an invalid type !!!" << endl;
+   cerr << "!!! createFromType received an invalid type !!!" << endl;
     return nullptr;
 }
 
@@ -325,6 +325,7 @@ int main() {
 
     grid->setObject(new SandObject(), 0, 0);
     grid->setObject(new WaterObject(), 1, 1);
+    grid->setObject(new WaterObject(), 1, 3);
     grid->setObject(new LavaObject(), 4, 3);
     grid->setObject(new StoneObject(), 0, 5);
     grid->setObject(new StoneObject(), 1, 7);
@@ -333,7 +334,7 @@ int main() {
     cout << "Init: ";
     cout << grid->draw();
 
-    uint32_t iterations = 50;
+    uint32_t iterations = 30;
     for (uint32_t i = 0; i < iterations; i++) {
         grid->step(1);
 
