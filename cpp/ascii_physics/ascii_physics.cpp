@@ -9,12 +9,12 @@ using namespace std;
 
 
 enum struct ObjectType {
-    None = 0,   // Basically air
-    Sand = 1,   // O, Standard falling object
-    Water = 2,  // ~, Sand but faster and lighter
-    Lava = 3,   // =, Water but slower (slower than sand)
-    Stone = 4,  // @, The man who can't be moved, water + lava
-    Wood = 5,   // %, Stone but flammable by lava
+    None,   // Basically air
+    Sand,   // O, Standard falling object
+    Water,  // ~, Sand but faster and lighter
+    Lava,   // =, Water but slower (slower than sand)
+    Stone,  // @, The man who can't be moved, water + lava
+    Wood,   // %, Stone but flammable by lava
 };
 
 
@@ -214,8 +214,8 @@ struct Grid {
                     if (reaction != nullptr) {
                         delete obj;
                         delete objects[newPos];
-                        objects[index] = new Object();
                         objects[newPos] = reaction;
+                        objects[index] = new Object();
                     }
 
                     // If newPos is occupied,
@@ -293,11 +293,12 @@ Object* Object::hasReaction(Grid* grid, Object* obj) {
         return nullptr;
     }
 
-    for (pair reaction : reactions) {
-        ObjectType type = reaction.first;
+    for (pair p : reactions) {
+        ObjectType type = p.first;
+        ObjectType reaction = p.second;
 
         if (type == obj->type) {
-            return Object::createFromType(type);
+            return Object::createFromType(reaction);
         }
     }
 
