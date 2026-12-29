@@ -111,11 +111,17 @@ struct Grid {
     vector<Object*> objects;
 
     Grid(int32_t _width = 10, int32_t _height = 5) :
-        width(_width), height(_height), objects(_width * _height) {
+        width(_width), height(_height) {
+            if (_width <= 0 || _height <= 0) {
+                cerr << "!!! Your Grid's input width and height are invalid !!!" << endl;
+                return;
+            }
+
+            objects.resize(_width * _height);
             for (uint32_t i = 0; i < objects.size(); i++) {
                 objects[i] = new Object();
             }
-        };
+    };
 
     // Check if the input x and y position is a valid position in this Grid.
     bool insideBounds(uint32_t index) const {
@@ -129,6 +135,41 @@ struct Grid {
             return false;
         }
         return objects[index]->type != ObjectType::None;
+    }
+
+    void resize(int32_t _width, int32_t _height) {
+        if (_width <= 0 || _height <= 0) {
+            cerr << "!!! Your Grid's input width and height are invalid !!!" << endl;
+            return;
+        }
+
+        uint32_t newSize = _width * _height;
+        uint32_t prevSize = objects.size();
+
+        // Delete all objects beyond the new size
+        if (newSize < prevSize) {
+            for (uint32_t index = 0; index < objects.size(); index++) {
+                Object* obj = objects[index];
+                uint32_t x = index / _width;
+                uint32_t y = index % _height;
+
+                if (x >= _width || y >= _height) {
+                    delete obj;
+                    objects[index] = nullptr;
+                }
+            }
+        }
+
+        width = _width;
+        height = _height;
+        objects.resize(newSize);
+
+        // Fill new indices with new object pointers
+        if (newSize > prevSize) {
+            for (uint32_t index = prevSize - 1; index < newSize; index++) {
+                objects[index] = new Object;
+            }
+        }
     }
 
     // Changes the object in position (x, y).
@@ -320,34 +361,173 @@ Object* Object::createFromType(ObjectType type) {
 }
 
 
+void drawGrid(Grid* grid) {
+    // "Clear" terminal
+    cout << "\033[2J\033[1;1H";
+    cout.flush();
+
+    cout << grid->draw();
+    cout << "Width: " << grid->width << endl;
+    cout << "Height: " << grid->height << endl << endl;
+}
+
+
+void gridAddObject(Grid* grid) {
+    drawGrid(grid);
+
+    cout << "===== ADD OBJECT =====" << endl;
+    cout << "1 - Sand" << endl;
+    cout << "2 - Water" << endl;
+    cout << "3 - Lava" << endl;
+    cout << "4 - Stone" << endl;
+    cout << "5 - Wood" << endl;
+    cout << "0 - Exit" << endl << endl;
+
+    cout << "Choice: ";
+
+    uint16_t option;
+    cin >> option;
+
+    if (option == 0) {
+        return;
+    }
+
+    cout << endl << "Where? (x, y): ";
+
+    uint32_t x;
+    uint32_t y;
+    cin >> x;
+    cin >> y;
+
+    switch (option) {
+        case 0: return;
+        case 1:
+            grid->setObject(new SandObject, x, y);
+            break;
+        case 2:
+            grid->setObject(new WaterObject, x, y);
+            break;
+        case 3:
+            grid->setObject(new LavaObject, x, y);
+            break;
+        case 4:
+            grid->setObject(new StoneObject, x, y);
+            break;
+        case 5:
+            grid->setObject(new WoodObject, x, y);
+            break;
+
+        default:
+            cerr << "!!! ADD OBJECT invalid choice !!!" << endl;
+            break;
+    }
+}
+
+
+void gridSimulate(Grid* grid) {
+    drawGrid(grid);
+
+    cout << "===== SIMULATE PHYSICS =====" << endl;
+    cout << "How many steps? ";
+
+    uint32_t steps;
+    cin >> steps;
+
+    if (steps == 0) {
+        return;
+    }
+
+    cout << "Do you want to see the simulation? Y/y = watch, N/n = skip: ";
+
+    char shouldDraw;
+    cin >> shouldDraw;
+
+    cout << "Interval between each step? (milliseconds): ";
+
+    uint32_t interval;
+    cin >> interval;
+
+    if (tolower(shouldDraw) == 'y') {
+        for (uint16_t i; i < steps; i++) {
+            grid->step(1);
+            cout << "Step #" << i + 1;
+            cout << grid->draw() << endl;
+            this_thread::sleep_for(chrono::milliseconds(interval));
+        }
+    }
+    
+    else if (tolower(shouldDraw) == 'n') {
+        grid->step(steps);
+    }
+
+    else {
+        cerr << "!!! SIMULATE PHYSICS invalid watch option !!!" << endl;
+    }
+}
+
+
+void gridResize(Grid* grid) {
+    drawGrid(grid);
+
+    cout << "===== GRID RESIZE ===== " << endl;
+    cout << "What's the new width and height? (x, y): ";
+
+    uint32_t newWidth;
+    uint32_t newHeight;
+    cin >> newWidth;
+    cin >> newHeight;
+
+    if (grid->width == newWidth && grid->height == newHeight) {
+        return;
+    }
+
+    grid->resize(newWidth, newHeight);
+}
+
+
 int main() {
 
-    Grid* grid = new Grid(25, 15);
+    Grid* grid = new Grid();
 
-    grid->setObject(new SandObject(), 0, 0);
-    grid->setObject(new WaterObject(), 1, 1);
-    grid->setObject(new WaterObject(), 1, 3);
-    grid->setObject(new LavaObject(), 4, 3);
-    grid->setObject(new StoneObject(), 0, 5);
-    grid->setObject(new StoneObject(), 1, 7);
-    grid->setObject(new WoodObject(), 4, 8);
+    while (true) {
+        bool shouldExit = false;
 
-    cout << "Init: ";
-    cout << grid->draw();
+        drawGrid(grid);
 
-    uint32_t iterations = 30;
-    for (uint32_t i = 0; i < iterations; i++) {
-        grid->step(1);
+        // Options prompt
+        cout << "===== OPTIONS =====" << endl;
+        cout << "1 - Add object" << endl;
+        cout << "2 - Step/simulate" << endl;
+        cout << "3 - Resize" << endl;
+        cout << "0 - Exit" << endl;
 
-        cout << "Step #" << i + 1;
-        cout << grid->draw();
+        cout << endl << "Choice: ";
 
-        // Wait
-        this_thread::sleep_for(chrono::milliseconds(100));
+        uint16_t option;
+        cin >> option;
 
-        // "Clear" terminal
-        cout << "\033[2J\033[1;1H";
-        cout.flush();
+        switch (option) {
+            case 0:
+                shouldExit = true;
+                break;
+            case 1:
+                gridAddObject(grid);
+                break;
+            case 2:
+                gridSimulate(grid);
+                break;
+            case 3:
+                gridResize(grid);
+                break;
+
+            default:
+                cerr << "!!! OPTIONS invalid choice !!!" << endl;
+                break;
+        }
+
+        if (shouldExit) {
+            break;
+        }
     }
 
     delete grid;
