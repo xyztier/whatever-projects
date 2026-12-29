@@ -442,12 +442,12 @@ void gridSimulate(Grid* grid) {
     char shouldDraw;
     cin >> shouldDraw;
 
-    cout << "Interval between each step? (milliseconds): ";
-
-    uint32_t interval;
-    cin >> interval;
-
     if (tolower(shouldDraw) == 'y') {
+        cout << "Interval between each step? (milliseconds): ";
+
+        uint32_t interval;
+        cin >> interval;
+
         for (uint16_t i; i < steps; i++) {
             grid->step(1);
             cout << "Step #" << i + 1;
@@ -461,7 +461,7 @@ void gridSimulate(Grid* grid) {
     }
 
     else {
-        cerr << "!!! SIMULATE PHYSICS invalid watch option !!!" << endl;
+        cerr << "!!! SIMULATE PHYSICS invalid option of something !!!" << endl;
     }
 }
 
