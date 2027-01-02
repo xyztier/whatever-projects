@@ -1,1 +1,0 @@
-cout << static_cast<uint32_t>(type);
